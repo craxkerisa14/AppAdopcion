@@ -1,0 +1,144 @@
+import java.awt.*;
+import java.io.*;
+import java.util.ArrayList;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+
+abstract class Mascota implements Serializable {
+	private final String nombre;
+	private final int edad;
+	private final String estadoSalud;
+
+public Mascota (String nombre, int edad, String estadoSalud) {
+	this.nombre = nombre;
+	this.edad = edad;
+	this.estadoSalud = estadoSalud;
+}
+
+public String getNombre() { return nombre; }
+public int getEdad() { return edad; }
+public String getEstadoSalud() { return estadoSalud; }
+
+public abstract String getTipo();
+}
+
+class Perro extends Mascota {
+	public Perro(String nombre, int edad, String estadoSalud) { super(nombre, edad, estadoSalud); }
+	@Override public String getTipo() { return "Perro"; }
+}
+
+class Gato extends Mascota {
+	public Gato(String nombre, int edad, String estadoSalud) { super(nombre, edad, estadoSalud); }
+	@Override public String getTipo() { return "Gato"; }
+}
+
+class Ave extends Mascota {
+	public Ave(String nombre, int edad, String estadoSalud) { super(nombre, edad, estadoSalud); }
+	@Override public String getTipo() { return "Ave"; }
+}
+
+class AnimalesExistentes {
+	private static final String ARCHIVO = "mascotas.dat";
+	
+	public static void guardar(ArrayList <Mascota> lista) {
+		try (ObjectOutputStream oss = new ObjectOutputStream(new FileOutputStream(ARCHIVO))) {
+			oss.writeObject(lista);
+		} catch (IOException e) {
+			System.out.println("Error al guardar: " + e.getMessage());
+		}
+	}
+	
+	public static ArrayList<Mascota> cargar() {
+		try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(ARCHIVO))) {
+			return (ArrayList<Mascota>) ois.readObject();	
+		} catch (Exception e) {
+			return new ArrayList<>();
+		}
+	}
+}
+
+public class AppAdopcion extends JFrame {
+	private JTextField txtNombre, txtEdad;
+	private JComboBox<String> comboTipo, comboSalud;
+	private DefaultTableModel modeloTabla;
+	private ArrayList<Mascota> listaMascotas;
+	
+	public AppAdopcion() {
+		listaMascotas = AnimalesExistentes.cargar();
+		configurarVentana();
+		inicializarComponentes();
+	}
+	
+	public static void main(String[] args) {
+		SwingUtilities.invokeLater(() -> new AppAdopcion().setVisible(true));
+	}
+	
+	private void configurarVentana() {
+		setTitle("Adopcion de Mascotas");
+		setSize(600, 400);
+		setDefaultCloseOperation(EXIT_ON_CLOSE);
+		setLocationRelativeTo(null);
+		setLayout(new BorderLayout (10,10));
+	}
+	
+	private void inicializarComponentes() {
+		JPanel panelInput = new JPanel(new GridLayout(5, 2, 5, 5));
+		panelInput.setBorder(BorderFactory.createTitledBorder("Registro de Mascota"));
+		
+		txtNombre = new JTextField();
+		txtEdad = new JTextField();
+		comboTipo = new JComboBox<>(new String[]{"Perro", "Gato", "Ave"});
+		comboSalud = new JComboBox<>(new String[]{"Sano", "En tratamiento", "Recuperado"});
+		JButton btnAgregar = new JButton("Registrar");
+		
+		panelInput.add(new JLabel("Nombre:")); panelInput.add(txtNombre);
+		panelInput.add(new JLabel("Tipo:")); panelInput.add(comboTipo);
+		panelInput.add(new JLabel("Edad:")); panelInput.add(txtEdad);
+		panelInput.add(new JLabel("Salud:")); panelInput.add(comboSalud);
+		panelInput.add(new JLabel("")); panelInput.add(btnAgregar);
+		
+		String[] columnas = {"Nombre", "Tipo", "Edad", "Salud"};
+		modeloTabla = new DefaultTableModel(columnas, 0);
+		JTable tabla = new JTable(modeloTabla) {
+			@Override
+			public boolean isCellEditable(int row, int col) { return false; }
+		};
+		actualizarTabla();
+		
+		btnAgregar.addActionListener(e -> {
+			try {
+				String nom = txtNombre.getText();
+				if (nom.trim().isEmpty()) {
+					JOptionPane.showMessageDialog(this, "El nombre no puede estar vacío");
+					return;
+				}
+				int edad = Integer.parseInt(txtEdad.getText());
+				String salud = (String) comboSalud.getSelectedItem();
+				String tipo = (String) comboTipo.getSelectedItem();
+					
+					Mascota m;
+				if (tipo.equals("Perro")) m = new Perro(nom, edad, salud);
+				else if (tipo.equals("Gato")) m = new Gato(nom, edad, salud);
+				else m = new Ave(nom, edad, salud);
+				
+				listaMascotas.add(m);
+				AnimalesExistentes.guardar(listaMascotas);
+				actualizarTabla();
+				
+				txtNombre.setText("");
+				txtEdad.setText("");
+				JOptionPane.showMessageDialog(this, "Mascota registrada correctamente");
+			} catch (NumberFormatException ex) {
+				JOptionPane.showMessageDialog(this, "Ingresa una edad valida");
+			}
+		});
+		add(panelInput, BorderLayout.NORTH);
+		add(new JScrollPane(tabla), BorderLayout.CENTER);
+	}
+	private void actualizarTabla() {
+		modeloTabla.setRowCount(0);
+		for (Mascota m : listaMascotas) {
+			modeloTabla.addRow(new Object[] {m.getNombre(), m.getTipo(), m.getEdad(), m.getEstadoSalud()});
+		}
+	}
+}
